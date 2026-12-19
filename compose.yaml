@@ -1,0 +1,173 @@
+name: threadhub
+x-common: &common
+  restart: unless-stopped
+  logging:
+    options:
+      max-size: 10m
+      max-file: "3"
+services:
+  mysql:
+    <<: *common
+    image: mysql:8.0.43
+    command: ["--server-id=201", "--log-bin=mysql-bin", "--binlog-format=ROW", "--binlog-row-image=FULL", "--binlog-expire-logs-seconds=604800", "--innodb-buffer-pool-size=96M", "--performance-schema=OFF", "--max-connections=65", "--default-time-zone=+08:00", "--character-set-server=utf8mb4"]
+    environment:
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql-root
+      MYSQL_DATABASE: ${DB_NAME:-threadhub_auth}
+      MYSQL_USER: ${DB_USER:-threadhub}
+      MYSQL_PASSWORD_FILE: /run/secrets/db-password
+    secrets: [mysql-root, db-password, canal-db]
+    ports: ["127.0.0.1:23306:3306"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/10-init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+      - ./backend/db/schema.sql:/seed/schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 5s
+      retries: 40
+      timeout: 4s
+  redis:
+    <<: *common
+    image: redis:7.4-alpine
+    command: redis-server --appendonly yes
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+  kafka:
+    <<: *common
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms96m -Xmx256m -XX:ActiveProcessorCount=2"
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      KAFKA_LOG_RETENTION_HOURS: 48
+    volumes: ["kafka-data:/tmp/kraft-combined-logs"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/9092"]
+      interval: 5s
+      retries: 30
+  elasticsearch:
+    <<: *common
+    image: elasticsearch:9.4.3
+    environment:
+      CONTENT_INDEX: ${CONTENT_INDEX:-threadhub_content_index}
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.ml.enabled: "false"
+      ingest.geoip.downloader.enabled: "false"
+      ES_JAVA_OPTS: "-Xms384m -Xmx384m -XX:ActiveProcessorCount=2"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+      - ./docker/es/mapping.json:/opt/threadhub-mapping.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=3s' >/dev/null"]
+      interval: 8s
+      timeout: 6s
+      retries: 35
+  canal:
+    <<: *common
+    image: canal/canal-server:v1.1.8
+    depends_on:
+      mysql: {condition: service_healthy}
+    environment:
+      DB_NAME: ${DB_NAME:-threadhub_auth}
+    secrets: [canal-db]
+    entrypoint: ["/bin/bash", "/opt/threadhub-canal.sh"]
+    volumes:
+      - ./docker/canal/start.sh:/opt/threadhub-canal.sh:ro
+      - canal-meta:/home/admin/canal-server/conf/example
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/11111"]
+      interval: 8s
+      retries: 30
+  backend:
+    <<: *common
+    build: ./docker/api
+    environment:
+      SPRING_PROFILES_ACTIVE: threadhub-docker
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/${DB_NAME:-threadhub_auth}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai"
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:-threadhub}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SPRING_KAFKA_CONSUMER_AUTO_OFFSET_RESET: earliest
+      SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
+      SPRING_AI_DEEPSEEK_CHAT_OPTIONS_MODEL: deepseek-flash
+      CANAL_ENABLED: "true"
+      CANAL_HOST: canal
+      CANAL_FILTER: ${DB_NAME:-threadhub_auth}\.outbox
+      THREADHUB_CONTENT_INDEX: ${CONTENT_INDEX:-threadhub_content_index}
+      OSS_PREFIX: ${OSS_PREFIX:-threadhub}
+      OSS_BUCKET: ${OSS_BUCKET:?Set OSS_BUCKET in .env}
+      OSS_ENDPOINT: ${OSS_ENDPOINT:-oss-cn-beijing.aliyuncs.com}
+      OSS_PUBLIC_DOMAIN: http://127.0.0.1:5178/api/local-files
+      THREADHUB_RAG_PREINDEX: "false"
+      AUTH_JWT_PRIVATE_KEY: file:/run/secrets/private.pem
+      AUTH_JWT_PUBLIC_KEY: file:/run/secrets/public.pem
+      LOGGING_LEVEL_COM_THREADHUB: INFO
+      TZ: Asia/Shanghai
+    secrets:
+      - source: db-password
+        target: spring.datasource.password
+      - spring.ai.deepseek.api-key
+      - oss.access-key-id
+      - oss.access-key-secret
+      - private.pem
+      - public.pem
+    ports: ["127.0.0.1:18080:8080"]
+    depends_on:
+      mysql: {condition: service_healthy}
+      canal: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      elasticsearch: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 6s
+      retries: 20
+  frontend:
+    <<: *common
+    build: ./docker/web
+    ports: ["127.0.0.1:5178:80"]
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL","wget -qO- http://127.0.0.1/ >/dev/null"]
+      interval: 10s
+      retries: 10
+volumes:
+  mysql-data:
+    name: ${VOLUME_PREFIX:-threadhub}_mysql-data
+    external: ${EXTERNAL_VOLUMES:-false}
+  redis-data:
+    name: ${VOLUME_PREFIX:-threadhub}_redis-data
+    external: ${EXTERNAL_VOLUMES:-false}
+  kafka-data:
+    name: ${VOLUME_PREFIX:-threadhub}_kafka-data
+    external: ${EXTERNAL_VOLUMES:-false}
+  es-data:
+    name: ${VOLUME_PREFIX:-threadhub}_es-data
+    external: ${EXTERNAL_VOLUMES:-false}
+  canal-meta:
+    name: ${VOLUME_PREFIX:-threadhub}_canal-meta
+    external: ${EXTERNAL_VOLUMES:-false}
+secrets:
+  mysql-root: {file: ./.local/docker-secrets/mysql-root}
+  db-password: {file: ./.local/docker-secrets/spring.datasource.password}
+  canal-db: {file: ./.local/docker-secrets/canal-db}
+  spring.ai.deepseek.api-key: {file: ./.local/docker-secrets/spring.ai.deepseek.api-key}
+  oss.access-key-id: {file: ./.local/docker-secrets/oss.access-key-id}
+  oss.access-key-secret: {file: ./.local/docker-secrets/oss.access-key-secret}
+  private.pem: {file: ./.local/docker-secrets/private.pem}
+  public.pem: {file: ./.local/docker-secrets/public.pem}

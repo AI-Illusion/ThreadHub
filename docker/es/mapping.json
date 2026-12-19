@@ -1,0 +1,66 @@
+{
+  "settings": {
+    "number_of_replicas": 0
+  },
+  "mappings": {
+    "properties": {
+      "content_id": {
+        "type": "long"
+      },
+      "author_id": {
+        "type": "long"
+      },
+      "content_type": {
+        "type": "keyword"
+      },
+      "tags": {
+        "type": "keyword"
+      },
+      "author_avatar": {
+        "type": "keyword"
+      },
+      "author_nickname": {
+        "type": "keyword"
+      },
+      "author_tag_json": {
+        "type": "keyword"
+      },
+      "status": {
+        "type": "keyword"
+      },
+      "img_urls": {
+        "type": "keyword"
+      },
+      "is_top": {
+        "type": "keyword"
+      },
+      "title": {
+        "type": "text",
+        "analyzer": "cjk"
+      },
+      "body": {
+        "type": "text",
+        "analyzer": "cjk"
+      },
+      "description": {
+        "type": "text",
+        "analyzer": "cjk"
+      },
+      "like_count": {
+        "type": "integer"
+      },
+      "favorite_count": {
+        "type": "integer"
+      },
+      "view_count": {
+        "type": "integer"
+      },
+      "publish_time": {
+        "type": "date"
+      },
+      "title_suggest": {
+        "type": "completion"
+      }
+    }
+  }
+}

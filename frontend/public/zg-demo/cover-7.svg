@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="374" viewBox="0 0 640 374">
+<rect width="640" height="374" fill="#f8dcc2"/>
+<g fill="none" stroke="#d15d37" stroke-width="2.6" opacity=".68"><ellipse transform="rotate(0 556 164)" cx="556" cy="164" rx="138" ry="54"/><ellipse transform="rotate(15 556 164)" cx="556" cy="164" rx="138" ry="54"/><ellipse transform="rotate(30 556 164)" cx="556" cy="164" rx="138" ry="54"/><ellipse transform="rotate(45 556 164)" cx="556" cy="164" rx="138" ry="54"/><ellipse transform="rotate(60 556 164)" cx="556" cy="164" rx="138" ry="54"/><ellipse transform="rotate(75 556 164)" cx="556" cy="164" rx="138" ry="54"/><ellipse transform="rotate(90 556 164)" cx="556" cy="164" rx="138" ry="54"/><ellipse transform="rotate(105 556 164)" cx="556" cy="164" rx="138" ry="54"/><ellipse transform="rotate(120 556 164)" cx="556" cy="164" rx="138" ry="54"/></g>
+<g font-family="Microsoft YaHei, sans-serif" fill="#5a301f">
+<text x="40" y="62" font-size="22" letter-spacing="2">ThreadHub　/　设计</text>
+<text x="38" y="212" font-weight="700" font-size="60">强调色的用法</text>
+<path d="M40 316 h58" stroke="#d15d37" stroke-width="6"/>
+<text x="116" y="323" font-family="Consolas, monospace" font-size="22" letter-spacing="3">VOL. 07</text>
+</g></svg>

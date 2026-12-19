@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="356" viewBox="0 0 640 356">
+<rect width="640" height="356" fill="#e4daf1"/>
+<g fill="none" stroke="#8056a2" stroke-width="2.6" opacity=".68"><circle cx="526" cy="266" r="33"/><circle cx="535" cy="254" r="45"/><circle cx="544" cy="242" r="57"/><circle cx="553" cy="230" r="69"/><circle cx="562" cy="218" r="81"/><circle cx="571" cy="206" r="93"/><circle cx="580" cy="194" r="105"/><circle cx="589" cy="182" r="117"/><circle cx="598" cy="170" r="129"/></g>
+<g font-family="Microsoft YaHei, sans-serif" fill="#3e2754">
+<text x="40" y="62" font-size="22" letter-spacing="2">ThreadHub　/　写作</text>
+<text x="38" y="203" font-weight="700" font-size="60">从场景开始写</text>
+<path d="M40 298 h58" stroke="#8056a2" stroke-width="6"/>
+<text x="116" y="305" font-family="Consolas, monospace" font-size="22" letter-spacing="3">VOL. 08</text>
+</g></svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="394" viewBox="0 0 640 394">
+<rect width="640" height="394" fill="#e4daf1"/>
+<g fill="none" stroke="#8056a2" stroke-width="2.6" opacity=".68"><rect transform="rotate(0 535 160)" x="441" y="66" rx="17" width="188" height="188"/><rect transform="rotate(8 535 160)" x="441" y="66" rx="17" width="188" height="188"/><rect transform="rotate(16 535 160)" x="441" y="66" rx="17" width="188" height="188"/><rect transform="rotate(24 535 160)" x="441" y="66" rx="17" width="188" height="188"/><rect transform="rotate(32 535 160)" x="441" y="66" rx="17" width="188" height="188"/><rect transform="rotate(40 535 160)" x="441" y="66" rx="17" width="188" height="188"/><rect transform="rotate(48 535 160)" x="441" y="66" rx="17" width="188" height="188"/><rect transform="rotate(56 535 160)" x="441" y="66" rx="17" width="188" height="188"/><rect transform="rotate(64 535 160)" x="441" y="66" rx="17" width="188" height="188"/></g>
+<g font-family="Microsoft YaHei, sans-serif" fill="#3e2754">
+<text x="40" y="62" font-size="22" letter-spacing="2">ThreadHub　/　写作</text>
+<text x="38" y="222" font-weight="700" font-size="60">读书卡片</text>
+<path d="M40 336 h58" stroke="#8056a2" stroke-width="6"/>
+<text x="116" y="343" font-family="Consolas, monospace" font-size="22" letter-spacing="3">VOL. 05</text>
+</g></svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="332" viewBox="0 0 640 332">
+<rect width="640" height="332" fill="#ecdcb8"/>
+<g fill="none" stroke="#ab5a2b" stroke-width="2.6" opacity=".68"><path d="M370 332 Q480 22 660 236"/><path d="M370 316 Q480 35 660 218"/><path d="M370 300 Q480 48 660 200"/><path d="M370 284 Q480 61 660 182"/><path d="M370 268 Q480 74 660 164"/><path d="M370 252 Q480 87 660 146"/><path d="M370 236 Q480 100 660 128"/><path d="M370 220 Q480 113 660 110"/><path d="M370 204 Q480 126 660 92"/></g>
+<g font-family="Microsoft YaHei, sans-serif" fill="#403222">
+<text x="40" y="62" font-size="22" letter-spacing="2">ThreadHub　/　摄影</text>
+<text x="38" y="191" font-weight="700" font-size="60">雨后倒影</text>
+<path d="M40 274 h58" stroke="#ab5a2b" stroke-width="6"/>
+<text x="116" y="281" font-family="Consolas, monospace" font-size="22" letter-spacing="3">VOL. 10</text>
+</g></svg>
