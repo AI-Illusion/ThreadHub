@@ -7,58 +7,50 @@ import { knowpostService } from "@/services/knowpostService";
 import AuthStatus from "@/features/auth/AuthStatus";
 import styles from "./HomePage.module.css";
 
-const HomePage = () => {
-  const [items, setItems] = useState<Array<{
-    id: string;
-    title: string;
-    description: string;
-    coverImage?: string;
-    tags: string[];
-    tagJson?: string;
-    authorAvatar?: string;
-    authorAvator?: string;
-    authorNickname: string;
-    likeCount?: number;
-    favoriteCount?: number;
-    liked?: boolean;
-    faved?: boolean;
-  }>>([]);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+import { Link } from "react-router-dom";
+import { useAuth } from "@/context/AuthContext";
+import type { FeedItem } from "@/types/knowpost";
+
+export const ArticleList = ({ saved = false }: { saved?: boolean }) => {
+  const [items, setItems] = useState<FeedItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [next, setNext] = useState(1);
+  const [more, setMore] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     const run = async () => {
       setLoading(true);
-      setError(null);
+      setError("");
       try {
-        const resp = await knowpostService.feed(1, 20);
-        if (!cancelled) {
-          setItems(resp.items ?? []);
-        }
+        const batch: FeedItem[] = [];
+        let current = page;
+        let hasMore = false;
+        do {
+          const resp = await knowpostService.feed(current, 20);
+          if (cancelled) return;
+          batch.push(...resp.items.filter(item => !saved || item.faved));
+          hasMore = resp.hasMore && resp.items.length > 0;
+          current++;
+        } while (saved && hasMore && current < page + 5 && batch.length < 20);
+        setItems(prev => Array.from(new Map([...prev, ...batch].map(x => [x.id, x])).values()));
+        setNext(current);
+        setMore(hasMore);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "加载失败";
-        if (!cancelled) setError(msg);
+        if (!cancelled) setError(err instanceof Error ? err.message : "加载失败");
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
-    run();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    void run();
+    return () => { cancelled = true; };
+  }, [page, saved, attempt]);
 
   return (
-    <AppLayout
-      header={
-        <MainHeader
-          headline="ThreadHub · 技术社区"
-          rightSlot={<AuthStatus />}
-        />
-      }
-    >
-      {error ? <div>{error}</div> : null}
+    <>
       <div className={styles.masonry}>
         {items.map(item => (
           <div key={item.id} className={styles.masonryItem}>
@@ -81,11 +73,25 @@ const HomePage = () => {
             />
           </div>
         ))}
-        {loading ? <div className={styles.masonryItem}><div>加载中…</div></div> : null}
-        {!loading && items.length === 0 ? (
-          <div className={styles.masonryItem}><div>暂无内容</div></div>
+      </div>
+      <div style={{ textAlign: "center", padding: "16px 0 32px" }} aria-live="polite">
+        {loading ? "加载中…" : error ? (
+          <><p>{error}</p><button className="ghost-button" onClick={() => setAttempt(n => n + 1)}>重试</button></>
+        ) : more ? (
+          <button className="ghost-button" onClick={() => setPage(next)}>加载更多</button>
+        ) : items.length === 0 ? (
+          saved ? <Link to="/">还没有收藏公开文章，去首页看看</Link> : "暂无内容"
         ) : null}
       </div>
+    </>
+  );
+};
+
+const HomePage = () => {
+  const { user } = useAuth();
+  return (
+    <AppLayout header={<MainHeader headline="ThreadHub · 技术社区" rightSlot={<AuthStatus />} />}>
+      <ArticleList key={user?.id ?? "guest"} />
     </AppLayout>
   );
 };

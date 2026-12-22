@@ -1,33 +1,20 @@
+import { Link } from "react-router-dom";
 import AppLayout from "@/components/layout/AppLayout";
 import MainHeader from "@/components/layout/MainHeader";
-// 移除对 mock 数据文件的依赖，改为本地常量
-const learningEmptyState = {
-  title: "还没有购买内容",
-  description: "去首页探索优质内容吧",
-  actionLabel: "前往首页"
-};
 import AuthStatus from "@/features/auth/AuthStatus";
+import { useAuth } from "@/context/AuthContext";
+import { ArticleList } from "./HomePage";
 import styles from "./LearningPage.module.css";
 
 const LearningPage = () => {
+  const { user, isLoading } = useAuth();
   return (
-    <AppLayout
-      header={
-        <MainHeader
-          headline="我的学习"
-          subtitle="记录每一次学习进步，保持持续成长"
-          rightSlot={<AuthStatus />}
-        />
-      }
-    >
-      <div className={styles.emptyCard}>
-        <div className={styles.icon}>📚</div>
-        <div className={styles.title}>{learningEmptyState.title}</div>
-        <div className={styles.description}>{learningEmptyState.description}</div>
-        <button type="button" className="ghost-button">
-          {learningEmptyState.actionLabel}
-        </button>
-      </div>
+    <AppLayout header={<MainHeader headline="我的学习" subtitle="收藏的公开文章" rightSlot={<AuthStatus />} />}>
+      {user ? <ArticleList saved key={user.id} /> : (
+        <div className={styles.emptyCard}>
+          {isLoading ? "加载中…" : <Link className="ghost-button" to="/login">登录后查看收藏</Link>}
+        </div>
+      )}
     </AppLayout>
   );
 };
