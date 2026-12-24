@@ -6,6 +6,7 @@ import co.elastic.clients.elasticsearch._types.SortOptions;
 import co.elastic.clients.elasticsearch._types.SortOrder;
 import co.elastic.clients.elasticsearch._types.query_dsl.FieldValueFactorModifier;
 import co.elastic.clients.elasticsearch._types.query_dsl.FunctionBoostMode;
+import co.elastic.clients.elasticsearch._types.query_dsl.FunctionScoreMode;
 import co.elastic.clients.elasticsearch.core.search.HighlightField;
 import co.elastic.clients.elasticsearch.core.search.Suggestion;
 import co.elastic.clients.util.NamedValue;
@@ -79,13 +80,14 @@ public class SearchServiceImpl implements SearchService {
                                     }
                                     return bq;
                                 }))
-                                // 对点赞数收藏数设置权重
+                                // 点赞和浏览分别加分，避免浏览量为 0 时抵消点赞分。
                                 .functions(fn -> fn.fieldValueFactor(fvf -> fvf.field("like_count")
                                         .modifier(FieldValueFactorModifier.Log1p))
                                         .weight(2.0))
                                 .functions(fn -> fn.fieldValueFactor(fvf -> fvf.field("view_count")
                                         .modifier(FieldValueFactorModifier.Log1p))
                                         .weight(1.0))
+                                .scoreMode(FunctionScoreMode.Sum)
                                 .boostMode(FunctionBoostMode.Sum)
                         ))
                         // 返回 title/body 高亮片段，后续合并为 snippet
