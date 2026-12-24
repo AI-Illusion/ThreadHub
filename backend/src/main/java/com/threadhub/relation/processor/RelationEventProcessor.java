@@ -2,6 +2,7 @@ package com.threadhub.relation.processor;
 
 import com.threadhub.relation.event.RelationEvent;
 import com.threadhub.relation.mapper.RelationMapper;
+import com.threadhub.relation.service.RelationPageCache;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import com.threadhub.counter.service.UserCounterService;
 import org.springframework.stereotype.Service;
@@ -17,7 +18,11 @@ public class RelationEventProcessor {
     private final StringRedisTemplate redis;
     private final UserCounterService userCounterService;
 
-    public RelationEventProcessor(RelationMapper mapper, StringRedisTemplate redis, UserCounterService userCounterService) {
+    private final RelationPageCache pageCache;
+
+    public RelationEventProcessor(RelationMapper mapper, StringRedisTemplate redis,
+                                  UserCounterService userCounterService, RelationPageCache pageCache) {
+        this.pageCache = pageCache;
         this.mapper = mapper;
         this.redis = redis;
         this.userCounterService = userCounterService;
@@ -69,5 +74,6 @@ public class RelationEventProcessor {
             userCounterService.incrementFollowings(evt.fromUserId(), -1);
             userCounterService.incrementFollowers(evt.toUserId(), -1);
         }
+        pageCache.invalidate(evt.fromUserId(), evt.toUserId());
     }
 }

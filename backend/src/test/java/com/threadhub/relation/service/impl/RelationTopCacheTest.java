@@ -2,6 +2,7 @@ package com.threadhub.relation.service.impl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.threadhub.relation.mapper.RelationMapper;
+import com.threadhub.relation.service.RelationPageCache;
 import com.threadhub.relation.outbox.OutboxMapper;
 import com.threadhub.user.mapper.UserMapper;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,7 +31,7 @@ class RelationTopCacheTest {
         RelationMapper mapper = mock(RelationMapper.class);
         StringRedisTemplate redis = mock(StringRedisTemplate.class, RETURNS_DEEP_STUBS);
         RelationServiceImpl service = new RelationServiceImpl(mapper, mock(OutboxMapper.class),
-                redis, new ObjectMapper(), mock(UserMapper.class));
+                redis, new ObjectMapper(), mock(UserMapper.class), new RelationPageCache(redis));
 
         // ucnt 按关注数、粉丝数、发文数、获赞数、获收藏数的顺序存放大端整数。
         byte[] counts = ByteBuffer.allocate(20).putInt(0).putInt(followers).putInt(posts)

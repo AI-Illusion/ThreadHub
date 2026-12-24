@@ -1,5 +1,6 @@
 package com.threadhub.relation.service;
 
+import com.threadhub.relation.api.RelationPage;
 import java.util.List;
 import java.util.Map;
 import com.threadhub.profile.api.dto.ProfileResponse;
@@ -9,6 +10,9 @@ import com.threadhub.profile.api.dto.ProfileResponse;
  * 能力：关注/取消关注、关系查询、关注/粉丝列表（偏移与游标），以及用户资料视图的聚合组装。
  */
 public interface RelationService {
+    RelationPage followingPage(long userId, int limit, String cursor);
+    RelationPage followersPage(long userId, int limit, String cursor);
+
     /**
      * 关注操作。
      * @param fromUserId 发起关注的用户ID

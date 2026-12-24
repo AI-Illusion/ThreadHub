@@ -1,6 +1,9 @@
 package com.threadhub.relation.service.impl;
 
+import com.threadhub.relation.api.RelationPage;
 import com.threadhub.relation.mapper.RelationMapper;
+import com.threadhub.relation.model.RelationCursor;
+import com.threadhub.relation.service.RelationPageCache;
 import com.threadhub.relation.service.RelationService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.threadhub.relation.event.RelationEvent;
@@ -48,6 +51,7 @@ public class RelationServiceImpl implements RelationService {
     private final Cache<Long, List<Long>> flwsTopCache;
     private final Cache<Long, List<Long>> fansTopCache;
     private final UserMapper userMapper;
+    private final RelationPageCache pageCache;
     
 
     /**
@@ -61,7 +65,9 @@ public class RelationServiceImpl implements RelationService {
                                OutboxMapper outboxMapper,
                                StringRedisTemplate redis,
                                ObjectMapper objectMapper,
-                               UserMapper userMapper) {
+                               UserMapper userMapper,
+                               RelationPageCache pageCache) {
+        this.pageCache = pageCache;
         this.mapper = mapper;
         this.outboxMapper = outboxMapper;
         this.redis = redis;
@@ -236,6 +242,31 @@ public class RelationServiceImpl implements RelationService {
                 "fromUserId",
                 "createdAt"
         );
+    }
+
+    @Override
+    public RelationPage followingPage(long userId, int limit, String cursor) {
+        RelationCursor before = cursor == null ? null : RelationCursor.parse(cursor);
+        return profilePage(pageCache.fetch(RelationPageCache.following(userId), before, limit + 1,
+                () -> isBigV(userId), n -> mapper.followingPage(userId, before, n)), limit);
+    }
+
+    @Override
+    public RelationPage followersPage(long userId, int limit, String cursor) {
+        RelationCursor before = cursor == null ? null : RelationCursor.parse(cursor);
+        return profilePage(pageCache.fetch(RelationPageCache.followers(userId), before, limit + 1,
+                () -> isBigV(userId), n -> mapper.followersPage(userId, before, n)), limit);
+    }
+
+    private RelationPage profilePage(List<RelationCursor> rows, int limit) {
+        boolean hasMore = rows.size() > limit;
+        List<RelationCursor> page = hasMore ? rows.subList(0, limit) : rows;
+        // 游标来自有序关系行，即使某个用户资料缺失也能正常前进。
+        String next = hasMore ? page.getLast().encode() : null;
+        List<Long> ids = page.stream().map(RelationCursor::userId).toList();
+        List<RelationPage.Item> items = toProfiles(ids).stream()
+                .map(p -> new RelationPage.Item(p.id().toString(), p.nickname(), p.avatar())).toList();
+        return new RelationPage(items, next, hasMore);
     }
 
     @Override

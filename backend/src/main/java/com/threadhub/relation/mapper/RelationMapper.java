@@ -1,5 +1,6 @@
 package com.threadhub.relation.mapper;
 
+import com.threadhub.relation.model.RelationCursor;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.MapKey;
@@ -13,6 +14,12 @@ import java.util.Map;
  */
 @Mapper
 public interface RelationMapper {
+    List<RelationCursor> followingPage(@Param("userId") long userId,
+                                       @Param("before") RelationCursor before, @Param("limit") int limit);
+
+    List<RelationCursor> followersPage(@Param("userId") long userId,
+                                       @Param("before") RelationCursor before, @Param("limit") int limit);
+
     /**
      * 插入关注关系。
      * @param id 主键ID

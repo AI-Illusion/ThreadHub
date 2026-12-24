@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.threadhub.counter.service.UserCounterService;
 import com.threadhub.relation.mapper.RelationMapper;
+import com.threadhub.relation.service.RelationPageCache;
 import com.threadhub.relation.processor.RelationEventProcessor;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -29,7 +30,7 @@ class RelationOutboxTest {
     private final UserCounterService counters = mock(UserCounterService.class);
     private final Acknowledgment ack = mock(Acknowledgment.class);
     private final CanalOutboxConsumer consumer = new CanalOutboxConsumer(json,
-            new RelationEventProcessor(mapper, redis, counters));
+            new RelationEventProcessor(mapper, redis, counters, new RelationPageCache(redis)));
 
     private String message(ObjectNode... rows) {
         ObjectNode envelope = json.createObjectNode().put("table", "outbox").put("type", "INSERT");
@@ -64,6 +65,8 @@ class RelationOutboxTest {
         verify(counters, times(2)).incrementFollowers(202L, -1);
         verify(counters, times(2)).incrementFollowings(101L, 1);
         verify(counters, times(2)).incrementFollowings(101L, -1);
+        verify(redis, times(4)).delete("uf:page:flws:101");
+        verify(redis, times(4)).delete("uf:page:fans:202");
         verify(ack, times(2)).acknowledge();
     }
 

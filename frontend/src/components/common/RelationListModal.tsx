@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "./RelationListModal.module.css";
 import { relationService } from "@/services/relationService";
 import { useAuth } from "@/context/AuthContext";
-import type { ProfileResponse } from "@/types/profile";
+import type { RelationListItem } from "@/types/relation";
 
 type Mode = "following" | "followers";
 
@@ -15,71 +15,57 @@ type RelationListModalProps = {
 
 const initialLimit = 20;
 
-const initialChar = (name?: string, id?: number) =>
+const initialChar = (name?: string, id?: string) =>
   (name?.trim().charAt(0).toUpperCase() || String(id ?? "").trim().charAt(0).toUpperCase() || "?");
 
 const RelationListModal = ({ open, onClose, userId, mode }: RelationListModalProps) => {
   const title = useMemo(() => (mode === "following" ? "关注列表" : "粉丝列表"), [mode]);
   const { tokens } = useAuth();
-  const [profiles, setProfiles] = useState<ProfileResponse[]>([]);
-  const [offset, setOffset] = useState<number>(0);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [profiles, setProfiles] = useState<RelationListItem[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState<boolean>(true);
+  const request = useRef<AbortController | null>(null);
+  const accessToken = tokens?.accessToken;
 
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    const run = async () => {
-      if (!tokens?.accessToken) {
-        setError("请登录后查看列表");
-        return;
-      }
-      setLoading(true);
-      setError(null);
-      try {
-        const resp = mode === "following"
-          ? await relationService.following(userId, initialLimit, 0, undefined, tokens.accessToken)
-          : await relationService.followers(userId, initialLimit, 0, undefined, tokens.accessToken);
-        if (cancelled) return;
-        const list = Array.isArray(resp) ? resp : [];
-        setProfiles(list);
-        setOffset(list.length);
-        setHasMore(list.length >= initialLimit);
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : "加载失败";
-        if (!cancelled) setError(msg);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-    run();
-    return () => { cancelled = true; };
-  }, [open, userId, mode, tokens?.accessToken]);
-
-  const loadMore = async () => {
-    if (loading || !hasMore) return;
-    if (!tokens?.accessToken) {
+  const fetchPage = useCallback(async (before: string | null) => {
+    if (!accessToken) {
       setError("请登录后查看列表");
       return;
     }
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
     setLoading(true);
     setError(null);
     try {
-      const resp = mode === "following"
-        ? await relationService.following(userId, initialLimit, offset, undefined, tokens.accessToken)
-        : await relationService.followers(userId, initialLimit, offset, undefined, tokens.accessToken);
-      const list = Array.isArray(resp) ? resp : [];
-      setProfiles(prev => [...prev, ...list]);
-      setOffset(prev => prev + list.length);
-      setHasMore(list.length >= initialLimit);
+      const page = await relationService.page(mode, userId, initialLimit, before, accessToken, controller.signal);
+      if (controller.signal.aborted) return;
+      setProfiles(prev => before ? [...prev, ...page.list] : page.list);
+      setCursor(page.hasMore ? page.nextCursor : null);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "加载失败";
-      setError(msg);
+      if (!controller.signal.aborted) {
+        setError(e instanceof Error ? e.message : "加载失败");
+      }
     } finally {
-      setLoading(false);
+      if (request.current === controller) {
+        request.current = null;
+        setLoading(false);
+      }
     }
-  };
+  }, [accessToken, mode, userId]);
+
+  useEffect(() => {
+    if (!open) return;
+    setProfiles([]);
+    setCursor(null);
+    setLoading(false);
+    void fetchPage(null);
+    return () => {
+      request.current?.abort();
+      request.current = null;
+    };
+  }, [open, fetchPage]);
 
   if (!open) return null;
 
@@ -92,7 +78,7 @@ const RelationListModal = ({ open, onClose, userId, mode }: RelationListModalPro
         </div>
         <div className={styles._body_1q1ln_46}>
           {error ? <div className={styles._error_1q1ln_106}>{error}</div> : null}
-          {profiles.length === 0 && !loading ? (
+          {profiles.length === 0 && !loading && !error ? (
             <div className={styles._empty_1q1ln_101}>暂无数据</div>
           ) : (
             <div className={styles._list_1q1ln_52}>
@@ -110,8 +96,8 @@ const RelationListModal = ({ open, onClose, userId, mode }: RelationListModalPro
           )}
         </div>
         <div className={styles._footer_1q1ln_85}>
-          <button className={styles._more_1q1ln_93} onClick={loadMore} disabled={!hasMore || loading}>
-            {loading ? "加载中..." : hasMore ? "加载更多" : "没有更多"}
+          <button className={styles._more_1q1ln_93} onClick={() => void fetchPage(cursor)} disabled={loading || (!cursor && !error)}>
+            {loading ? "加载中..." : error ? "重试" : cursor ? "加载更多" : "没有更多"}
           </button>
         </div>
       </div>

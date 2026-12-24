@@ -1,10 +1,17 @@
 import { apiFetch } from "./apiClient";
-import type { RelationStatusResponse, RelationCountersResponse } from "@/types/relation";
+import type { RelationStatusResponse, RelationCountersResponse, RelationPage } from "@/types/relation";
 import type { ProfileResponse } from "@/types/profile";
 
 const RELATION_PREFIX = "/api/v1/relation";
 
 export const relationService = {
+  page: (mode: "following" | "followers", userId: number, limit: number,
+         cursor: string | null, accessToken: string, signal: AbortSignal) => {
+    const params = new URLSearchParams({ userId: String(userId), limit: String(limit) });
+    if (cursor) params.set("cursor", cursor);
+    return apiFetch<RelationPage>(`${RELATION_PREFIX}/${mode}/page?${params}`, { accessToken, signal });
+  },
+
   follow: (toUserId: number, accessToken: string) =>
     apiFetch<boolean>(`${RELATION_PREFIX}/follow?toUserId=${toUserId}`, {
       method: "POST",

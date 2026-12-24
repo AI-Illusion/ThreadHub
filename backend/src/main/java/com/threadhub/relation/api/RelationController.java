@@ -73,6 +73,20 @@ public class RelationController {
         return relationService.relationStatus(uid, toUserId);
     }
 
+    @GetMapping("/following/page")
+    public RelationPage followingPage(@RequestParam("userId") long userId,
+                                      @RequestParam(value = "limit", defaultValue = "20") int limit,
+                                      @RequestParam(value = "cursor", required = false) String cursor) {
+        return relationService.followingPage(userId, Math.clamp(limit, 1, 100), cursor);
+    }
+
+    @GetMapping("/followers/page")
+    public RelationPage followersPage(@RequestParam("userId") long userId,
+                                      @RequestParam(value = "limit", defaultValue = "20") int limit,
+                                      @RequestParam(value = "cursor", required = false) String cursor) {
+        return relationService.followersPage(userId, Math.clamp(limit, 1, 100), cursor);
+    }
+
     /**
      * 获取关注列表，支持偏移或游标分页。
      * @param userId 用户ID

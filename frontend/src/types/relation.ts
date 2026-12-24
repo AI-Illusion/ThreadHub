@@ -11,3 +11,15 @@ export type RelationCountersResponse = {
   likedPosts: number;
   favedPosts: number;
 };
+
+export type RelationListItem = {
+  id: string;
+  nickname: string;
+  avatar: string | null;
+};
+
+export type RelationPage = {
+  list: RelationListItem[];
+  nextCursor: string | null;
+  hasMore: boolean;
+};
