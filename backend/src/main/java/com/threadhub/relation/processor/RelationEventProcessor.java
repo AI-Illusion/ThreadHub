@@ -25,14 +25,21 @@ public class RelationEventProcessor {
 
     /**
      * 处理关系事件：入库、更新缓存、刷新计数，并进行幂等去重。
+     * @param outboxId Outbox 事件主键，旧版 Canal 消息可能缺失
      * @param evt 关系事件
      */
-    public void process(RelationEvent evt) {
-        String dk = "dedup:rel:" + evt.type() + ":" + evt.fromUserId() + ":" + evt.toUserId() + ":" + (evt.id() == null ? "0" : String.valueOf(evt.id()));
-        Boolean first = redis.opsForValue().setIfAbsent(dk, "1", Duration.ofMinutes(10));
-
-        // 非首次（存在去重键）直接返回，保证消息幂等
-        if (first == null || !first) {
+    public void process(String outboxId, RelationEvent evt) {
+        String dedupKey = "dedup:rel:" + outboxId;
+        if (outboxId == null || outboxId.isBlank()) {
+            // 兼容升级前积压的消息，沿用原键，不能把所有旧消息都映射到同一个空 ID。
+            dedupKey = "dedup:rel:" + evt.type() + ":" + evt.fromUserId() + ":" + evt.toUserId()
+                    + ":" + (evt.id() == null ? "0" : evt.id());
+        }
+        Boolean first = redis.opsForValue().setIfAbsent(dedupKey, "1", Duration.ofMinutes(10));
+        if (first == null) {
+            throw new IllegalStateException("Redis did not return a deduplication result");
+        }
+        if (!first) {
             return;
         }
         if ("FollowCreated".equals(evt.type())) {

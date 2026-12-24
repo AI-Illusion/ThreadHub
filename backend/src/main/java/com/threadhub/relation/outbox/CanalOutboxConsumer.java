@@ -1,15 +1,14 @@
 package com.threadhub.relation.outbox;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.threadhub.common.util.OutboxMessageUtil;
 import com.threadhub.relation.event.RelationEvent;
 import com.threadhub.relation.processor.RelationEventProcessor;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
-import com.threadhub.common.util.OutboxMessageUtil;
 
 /**
  * Canal Outbox 消费者。
@@ -37,23 +36,25 @@ public class CanalOutboxConsumer {
      * @param ack 位点确认对象
      */
     @KafkaListener(topics = OutboxTopics.CANAL_OUTBOX, groupId = "relation-outbox-consumer")
-    public void onMessage(String message, Acknowledgment ack) {
-        try {
-            List<JsonNode> rows = OutboxMessageUtil.extractRows(objectMapper, message);
-            if (rows.isEmpty()) {
-                ack.acknowledge();
-                return;
+    public void onMessage(String message, Acknowledgment ack) throws JsonProcessingException {
+        for (JsonNode row : OutboxMessageUtil.extractRows(objectMapper, message)) {
+            JsonNode payloadNode = row.get("payload");
+            if (payloadNode == null || payloadNode.isNull()) {
+                continue;
             }
-            for (JsonNode row : rows) {
-                JsonNode payloadNode = row.get("payload");
-                if (payloadNode == null) {
-                    continue;
-                }
-                
-                RelationEvent evt = objectMapper.readValue(payloadNode.asText(), RelationEvent.class);
-                processor.process(evt);
+
+            // 该主题也包含文章事件，只有关注和取关需要占用关系去重键。
+            JsonNode payload = objectMapper.readTree(payloadNode.asText());
+            String type = payload.path("type").asText();
+            if (!"FollowCreated".equals(type) && !"FollowCanceled".equals(type)) {
+                continue;
             }
-            ack.acknowledge();
-        } catch (Exception ignored) {}
+
+            // Canal 转发字符串 ID，本地 JDBC 转发数字 ID。旧版 Canal 消息没有外层 id。
+            String outboxId = row.path("id").asText(null);
+            RelationEvent evt = objectMapper.treeToValue(payload, RelationEvent.class);
+            processor.process(outboxId, evt);
+        }
+        ack.acknowledge();
     }
 }

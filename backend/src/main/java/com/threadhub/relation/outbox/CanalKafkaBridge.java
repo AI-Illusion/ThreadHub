@@ -20,7 +20,7 @@ import java.net.InetSocketAddress;
 
 /**
  * Canal→Kafka 桥接器。
- * 职责：订阅 outbox 表的行级变更（ROWDATA），仅转发 INSERT/UPDATE 的 payload 字段到 Kafka 主题；批次确认位点确保至少一次语义。
+ * 职责：订阅 outbox 表的行级变更（ROWDATA），转发 INSERT/UPDATE 的 id 和 payload 字段到 Kafka 主题；批次确认位点确保至少一次语义。
  * 可靠性：解析失败或非关心类型不提交位点；停止时断开 Canal 连接并清理资源。
  */
 @Service
@@ -141,14 +141,7 @@ public class CanalKafkaBridge implements SmartLifecycle {
                         ArrayNode dataArray = objectMapper.createArrayNode();
 
                         for (CanalEntry.RowData rowData : rowChange.getRowDatasList()) {
-                            ObjectNode rowNode = objectMapper.createObjectNode();
-                            for (CanalEntry.Column col : rowData.getAfterColumnsList()) {
-                                // 提取 payload 字段值（JSON 字符串），供下游消费
-                                if ("payload".equalsIgnoreCase(col.getName())) {
-                                    rowNode.put("payload", col.getValue());
-                                }
-                            }
-                            dataArray.add(rowNode);
+                            dataArray.add(outboxRow(objectMapper, rowData));
                         }
 
                         ObjectNode msgNode = objectMapper.createObjectNode();
@@ -186,6 +179,19 @@ public class CanalKafkaBridge implements SmartLifecycle {
             }
             }
         });
+    }
+
+    // 与本地转发程序保持相同的行结构。外层 id 是事件 ID，payload 中的 id 属于业务数据。
+    static ObjectNode outboxRow(ObjectMapper mapper, CanalEntry.RowData rowData) {
+        ObjectNode row = mapper.createObjectNode();
+        for (CanalEntry.Column col : rowData.getAfterColumnsList()) {
+            if ("id".equalsIgnoreCase(col.getName())) {
+                row.put("id", col.getValue());
+            } else if ("payload".equalsIgnoreCase(col.getName())) {
+                row.put("payload", col.getValue());
+            }
+        }
+        return row;
     }
 
     /**
