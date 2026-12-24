@@ -281,14 +281,14 @@ public class RelationServiceImpl implements RelationService {
             return false;
         }
 
-        long n = 0;
-        int off = 2 * 4;
-
-        for (int i = 0; i < 4; i++) {
-            n = (n << 8) | (raw[off + i] & 0xFFL);
+        // ucnt 的第一个 4 字节字段是关注数，第二个才是粉丝数。
+        int followersOffset = Integer.BYTES;
+        long followers = 0;
+        for (int i = 0; i < Integer.BYTES; i++) {
+            followers = (followers << 8) | (raw[followersOffset + i] & 0xFFL);
         }
 
-        return n >= 500_000L;
+        return followers >= 500_000L;
     }
 
     /**
