@@ -8,7 +8,7 @@ set VITE_PASSWORD_LOGIN=true
 call npm.cmd run build -- --outDir ../docker/web/dist --emptyOutDir
 if errorlevel 1 goto fail
 popd
-docker compose build backend frontend || goto fail
+docker compose build elasticsearch backend frontend || goto fail
 call start-docker.cmd
 exit /b
 :fail

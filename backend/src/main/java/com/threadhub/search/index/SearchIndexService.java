@@ -12,6 +12,7 @@ import com.threadhub.knowpost.model.KnowPostDetailRow;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -35,6 +36,7 @@ import com.threadhub.knowpost.model.KnowPostFeedRow;
  * 搜索索引写入服务：负责 upsert/软删 以及首次启动的索引回灌。
  */
 @Service
+@DependsOn("searchIndexInitializer")
 @RequiredArgsConstructor
 public class SearchIndexService {
     private static final Logger log = LoggerFactory.getLogger(SearchIndexService.class);

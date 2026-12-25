@@ -36,15 +36,18 @@
       },
       "title": {
         "type": "text",
-        "analyzer": "cjk"
+        "analyzer": "ik_max_word",
+        "search_analyzer": "ik_smart"
       },
       "body": {
         "type": "text",
-        "analyzer": "cjk"
+        "analyzer": "ik_max_word",
+        "search_analyzer": "ik_smart"
       },
       "description": {
         "type": "text",
-        "analyzer": "cjk"
+        "analyzer": "ik_max_word",
+        "search_analyzer": "ik_smart"
       },
       "like_count": {
         "type": "integer"

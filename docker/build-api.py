@@ -9,6 +9,7 @@ shutil.copy2(src/'pom.xml',stage/'pom.xml')
 shutil.copytree(src/'src/main/java',stage/'src/main/java',dirs_exist_ok=True)
 res=Path('src/main/resources')
 shutil.copytree(src/res/'mapper',stage/res/'mapper',dirs_exist_ok=True)
+shutil.copytree(src/res/'search',stage/res/'search',dirs_exist_ok=True)
 config=yaml.safe_load((src/res/'application.yml').read_text(encoding='utf8'))
 spring=config['spring']
 spring['datasource'].pop('password',None)

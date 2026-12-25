@@ -58,7 +58,9 @@ services:
       retries: 30
   elasticsearch:
     <<: *common
-    image: elasticsearch:9.4.3
+    build: ./docker/es
+    image: threadhub-elasticsearch:9.4.3-ik
+    pull_policy: never
     environment:
       CONTENT_INDEX: ${CONTENT_INDEX:-threadhub_content_index}
       discovery.type: single-node
@@ -68,7 +70,7 @@ services:
       ES_JAVA_OPTS: "-Xms384m -Xmx384m -XX:ActiveProcessorCount=2"
     volumes:
       - es-data:/usr/share/elasticsearch/data
-      - ./docker/es/mapping.json:/opt/threadhub-mapping.json:ro
+      - ./backend/src/main/resources/search/content-index.json:/opt/threadhub-mapping.json:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=3s' >/dev/null"]
       interval: 8s
@@ -157,7 +159,7 @@ volumes:
     name: ${VOLUME_PREFIX:-threadhub}_kafka-data
     external: ${EXTERNAL_VOLUMES:-false}
   es-data:
-    name: ${VOLUME_PREFIX:-threadhub}_es-data
+    name: ${ES_DATA_VOLUME:-${VOLUME_PREFIX:-threadhub}_es-data}
     external: ${EXTERNAL_VOLUMES:-false}
   canal-meta:
     name: ${VOLUME_PREFIX:-threadhub}_canal-meta

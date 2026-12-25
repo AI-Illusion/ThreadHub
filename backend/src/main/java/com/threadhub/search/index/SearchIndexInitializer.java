@@ -1,59 +1,56 @@
 package com.threadhub.search.index;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
-import co.elastic.clients.elasticsearch._types.mapping.CompletionProperty;
-import co.elastic.clients.elasticsearch._types.mapping.DateProperty;
-import co.elastic.clients.elasticsearch._types.mapping.IntegerNumberProperty;
-import co.elastic.clients.elasticsearch._types.mapping.KeywordProperty;
-import co.elastic.clients.elasticsearch._types.mapping.LongNumberProperty;
-import co.elastic.clients.elasticsearch._types.mapping.Property;
-import co.elastic.clients.elasticsearch._types.mapping.TextProperty;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
+import co.elastic.clients.elasticsearch._types.mapping.TypeMapping;
+import co.elastic.clients.elasticsearch.indices.CreateIndexRequest;
 import jakarta.annotation.PostConstruct;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.stereotype.Service;
 
-/**
- * 搜索索引初始化：应用启动时确保索引与 Mapping 存在。
- * 注意：title/body 使用 IK 分词器，需在 ES 集群安装 analysis-ik 插件。
- */
+import java.io.IOException;
+import java.util.List;
+
+/** 建索引与旧索引迁移共用同一份映射，避免自动建索引时丢失 IK 配置。 */
 @Service
 @RequiredArgsConstructor
 public class SearchIndexInitializer {
     private final ElasticsearchClient es;
-    @org.springframework.beans.factory.annotation.Value("${threadhub.content-index:threadhub_content_index}")
+
+    @Value("${threadhub.content-index:threadhub_content_index}")
     private String contentIndex;
 
     @PostConstruct
-    public void ensureIndex() {
-        try {
-            boolean exists = es.indices().exists(e -> e.index(contentIndex)).value();
-            if (exists) {
-                return;
-            }
+    public void ensureIndex() throws IOException {
+        var indices = es.indices();
+        if (!indices.exists(e -> e.index(contentIndex)).value()) {
+            indices.create(createRequest(contentIndex));
+        }
 
-            es.indices().create(c -> c.index(contentIndex).mappings(m -> m
-                    .properties("content_id", Property.of(p -> p.long_(LongNumberProperty.of(b -> b))))
-                    .properties("content_type", Property.of(p -> p.keyword(KeywordProperty.of(b -> b))))
-                    .properties("description", Property.of(p -> p.text(TextProperty.of(b -> b.analyzer("ik_max_word")))))
-                    // IK 分词：title 使用 ik_max_word，检索使用 ik_smart；body 使用 ik_max_word
-                    .properties("title", Property.of(p -> p.text(TextProperty.of(b -> b.analyzer("ik_max_word").searchAnalyzer("ik_smart")))))
-                    .properties("body", Property.of(p -> p.text(TextProperty.of(b -> b.analyzer("ik_max_word")))))
-                    .properties("tags", Property.of(p -> p.keyword(KeywordProperty.of(b -> b))))
-                    .properties("author_id", Property.of(p -> p.long_(LongNumberProperty.of(b -> b))))
-                    .properties("author_avatar", Property.of(p -> p.keyword(KeywordProperty.of(b -> b))))
-                    .properties("author_nickname", Property.of(p -> p.keyword(KeywordProperty.of(b -> b))))
-                    .properties("author_tag_json", Property.of(p -> p.keyword(KeywordProperty.of(b -> b))))
-                    .properties("publish_time", Property.of(p -> p.date(DateProperty.of(b -> b))))
-                    .properties("like_count", Property.of(p -> p.integer(IntegerNumberProperty.of(b -> b))))
-                    .properties("favorite_count", Property.of(p -> p.integer(IntegerNumberProperty.of(b -> b))))
-                    .properties("view_count", Property.of(p -> p.integer(IntegerNumberProperty.of(b -> b))))
-                    .properties("status", Property.of(p -> p.keyword(KeywordProperty.of(b -> b))))
-                    .properties("img_urls", Property.of(p -> p.keyword(KeywordProperty.of(b -> b))))
-                    .properties("is_top", Property.of(p -> p.keyword(KeywordProperty.of(b -> b))))
-                    .properties("title_suggest", Property.of(p -> p.completion(CompletionProperty.of(b -> b)))
-                    )));
-        } catch (Exception ignored) {
-            // 忽略异常以保证应用启动；索引可能由后续写入动态创建，但 Mapping 将不完整
+        // 仅更新配置不会改变已有倒排索引，旧索引必须重建。
+        var mappings = indices.getMapping(m -> m.index(contentIndex)).mappings();
+        if (mappings.isEmpty()) {
+            throw new IllegalStateException("Missing search mapping for " + contentIndex);
+        }
+        mappings.forEach((name, record) -> verifyAnalyzers(name, record.mappings()));
+    }
+
+    static CreateIndexRequest createRequest(String name) throws IOException {
+        try (var json = new ClassPathResource("search/content-index.json").getInputStream()) {
+            return new CreateIndexRequest.Builder().index(name).withJson(json).build();
+        }
+    }
+
+    static void verifyAnalyzers(String name, TypeMapping mapping) {
+        for (String field : List.of("title", "body", "description")) {
+            var property = mapping.properties().get(field);
+            if (property == null || !property.isText()
+                    || !"ik_max_word".equals(property.text().analyzer())
+                    || !"ik_smart".equals(property.text().searchAnalyzer())) {
+                throw new IllegalStateException("Incompatible search mapping for " + name + "." + field
+                        + ". Reindex with IK before starting ThreadHub (see README.md).");
+            }
         }
     }
 }
